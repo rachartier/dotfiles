@@ -6,8 +6,6 @@ alias f="fzf"
 alias l="eza --tree --level 1 --group-directories-first --color=always --icons"
 alias ls='eza --group-directories-first --color=always --icons=auto'
 
-alias snvim='nvim --cmd "let g:neovide=1" --headless --listen 0.0.0.0:7301'
-
 if [ -n "$DOTFILES_DOCKER" ]; then
     alias nvim="env TERM=wezterm nvim"
 fi
@@ -74,56 +72,6 @@ function translate() {
 function ask() {
     __copilot_cli_action "$1" 'ask'
 }
-
-function attach_devcontainer() {
-    if ! command -v devcontainer &>/dev/null; then
-        echo "devcontainer CLI is not installed. Please install it first."
-        return 1
-    fi
-
-    if ! command -v jq &>/dev/null; then
-        echo "jq is not installed. Please install it first."
-        return 1
-    fi
-
-    local dir=$(pwd)
-    while [ "$dir" != "/" ]; do
-        if [ -d "$dir/.devcontainer" ]; then
-            break
-        fi
-        dir=$(dirname "$dir")
-    done
-
-    local output result container_id remote_user remote_workspace path_after_dir
-    output=$(script -q -c "devcontainer up --dotfiles-repository='https://github.com/rachartier/devpod-dotfiles' --workspace-folder $dir" /dev/null)
-
-    if [ $? -ne 0 ]; then
-        echo "Failed to start devcontainer. Please check the output above."
-        return 1
-    fi
-
-    result=$(echo "$output" | tail -n 1)
-
-    container_id=$(echo "$result" | jq -r '.containerId')
-    remote_user=$(echo "$result" | jq -r '.remoteUser')
-    remote_workspace=$(echo "$result" | jq -r '.remoteWorkspaceFolder')
-
-    echo "Container ID: $container_id"
-    echo "Remote User: $remote_user"
-    echo "Remote Workspace: $remote_workspace"
-
-    path_after_dir=$(realpath --relative-to="$dir" "$PWD")
-
-    if [ "$remote_user" = "root" ]; then
-        docker cp ~/.config/github-copilot "$container_id":"/root/.config/github-copilot"
-    else
-        docker cp ~/.config/github-copilot "$container_id":"/home/$remote_user/.config/github-copilot"
-    fi
-
-    docker exec --user "$remote_user" -it "$container_id" zsh -c "cd '$remote_workspace/$path_after_dir' && exec zsh"
-}
-
-alias ad="attach_devcontainer"
 
 function y() {
 	local tmp="$(mktemp -t "yazi-cwd.XXXXXX")" cwd
