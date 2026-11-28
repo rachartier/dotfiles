@@ -65,9 +65,6 @@ fi
 if [ -z "$DOTFILES_DOCKER" ]; then
     export FZF_TMUX=1
     export FZF_TMUX_OPTS="-p80%,60%"
-    export ZSH_TMUX_AUTOSTART=false
-    export ZSH_TMUX_CONFIG="$HOME/.config/tmux/tmux.conf"
-    export DISABLE_AUTO_TITLE="true"
 
     if [[ -n "$SSH_CONNECTION" ]]; then
         export EDITOR="vim"
