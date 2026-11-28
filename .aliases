@@ -29,13 +29,7 @@ function gl() {
 }
 
 function __get_clipboard_contents() {
-    if command -v xclip &>/dev/null; then
-        xclip -o -selection clipboard
-    elif command -v pbpaste &>/dev/null; then
-        pbpaste
-    else
-        powershell.exe -NoLogo -NoProfile -c "[Console]::Out.Write(\$(Get-Clipboard -Raw).tostring().replace('\`r', ''))"
-    fi
+    powershell.exe -NoLogo -NoProfile -c "[Console]::Out.Write(\$(Get-Clipboard -Raw).tostring().replace('\`r', ''))"
 }
 
 function __copilot_cli_action() {
