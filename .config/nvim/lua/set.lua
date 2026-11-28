@@ -2,7 +2,7 @@ local opt = vim.opt
 
 vim.defer_fn(function()
   vim.opt.clipboard = "unnamedplus"
-  -- OSC 52 paste needs the terminal to answer the query; tmux does, herdr does not.
+  -- OSC 52 paste needs the terminal to answer the query; tmux does.
   vim.g.clipboard = {
     cache_enabled = 1,
     name = "OSC 52",

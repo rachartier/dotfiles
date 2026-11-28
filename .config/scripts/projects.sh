@@ -1,28 +1,16 @@
 #!/usr/bin/env bash
-# fzf-pick a git project under ~/dev, open it as a tmux session or a herdr workspace.
-# Backend: --tmux / --herdr, else tmux when inside tmux, else herdr when available.
+# fzf-pick a git project under ~/dev and open it as a tmux session.
 set -uo pipefail
 
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/dev-projects.tsv"
-backend=""
 refresh=""
 
 for arg in "$@"; do
     case "$arg" in
-        --tmux) backend=tmux ;;
-        --herdr) backend=herdr ;;
         --refresh) refresh=1 ;;
-        *) echo "usage: ${0##*/} [--tmux|--herdr] [--refresh]" >&2; exit 64 ;;
+        *) echo "usage: ${0##*/} [--refresh]" >&2; exit 64 ;;
     esac
 done
-
-if [ -z "$backend" ]; then
-    if [ -n "${TMUX:-}" ] || ! command -v herdr >/dev/null 2>&1; then
-        backend=tmux
-    else
-        backend=herdr
-    fi
-fi
 
 # Repo date is the newest mtime of .git and .git/logs/HEAD: it tracks fetch and
 # checkout as well as commit, but costs two processes instead of one git log per repo.
@@ -51,11 +39,11 @@ build_list() {
 
 pick() {
     fzf --ansi --with-nth 3,4,5 \
-        --prompt="$backend workspace> " \
+        --prompt="tmux session> " \
         --preview "eza --color=always --long --no-filesize --icons=always --no-time --no-user --no-permissions {1}"
 }
 
-open_tmux() {
+open_session() {
     local project=$1 name=$2
     if ! tmux has-session -t "=$name" 2>/dev/null; then
         tmux new-session -ds "$name" -c "$project" -n "$name"
@@ -64,19 +52,6 @@ open_tmux() {
         tmux switch-client -t "$name"
     else
         tmux attach -t "$name"
-    fi
-}
-
-open_herdr() {
-    local project=$1 name=$2 existing
-    # Reuse an existing workspace with the same label instead of duplicating it.
-    existing=$(herdr workspace list | jq -r --arg n "$name" \
-        '.result.workspaces[] | select(.label == $n) | .workspace_id' | head -1)
-
-    if [ -n "$existing" ]; then
-        herdr workspace focus "$existing" >/dev/null
-    else
-        herdr workspace create --cwd "$project" --label "$name" --focus >/dev/null
     fi
 }
 
@@ -101,4 +76,4 @@ selection=$(pick <"$cache")
 project=${selection%% :: *}
 name=$(basename "$project" | tr . _)
 
-"open_$backend" "$project" "$name"
+open_session "$project" "$name"
