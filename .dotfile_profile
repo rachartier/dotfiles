@@ -53,12 +53,6 @@ if [ ! -d "$HOME/.terminfo" ]; then
             tic -x -o "$HOME/.terminfo" "$tempfile" &&
             rm "$tempfile"
         ;;
-    ghostty | xterm-ghostty)
-        tempfile=$(mktemp) &&
-            curl -so "$tempfile" https://raw.githubusercontent.com/rachartier/dotfiles/refs/heads/main/.config/ghostty/terminfo/ghostty.terminfo &&
-            tic -x -o "$HOME/.terminfo" "$tempfile" &&
-            rm "$tempfile"
-        ;;
     esac
 fi
 
@@ -86,7 +80,6 @@ path=(
     "$HOME/.dotnet/tools"
     $path
     "/opt/nvim-linux-x86_64/bin"
-    "/snap/bin"
     "$HOME/.local/bin"
     "$HOME/.fzf/bin"
     "$HOME/.local/share/nvim/mason/bin"
