@@ -25,7 +25,6 @@ vim.defer_fn(function()
   require("custom.copilot-note-tags")
 
   require("custom.winbar").setup()
-  require("neovide")
   require("custom.mermaid-diag-generator")
 
   vim.cmd("packadd nvim.undotree")
