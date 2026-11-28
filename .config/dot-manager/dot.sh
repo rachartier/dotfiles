@@ -17,7 +17,6 @@ DOT_MANAGER_COMPLETE_PROGRAMS=(
 	"bat"
 	"git_tools"
 	"copilot_cli"
-	"direnv"
 	"win32yank"
 	"uv"
 	"casquette"
