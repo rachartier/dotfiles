@@ -1,7 +1,7 @@
 git:
-  pagers:
+  diffRenderers:
     - colorArg: always
-      pager: delta --paging=never
+      command: delta --paging=never
 customCommands:
   - key: "<c-a>" # ctrl + a
     description: "Generate commit message"
@@ -26,11 +26,14 @@ customCommands:
     command: >
       {{- if eq .Form.Confirm "commit" -}}
 
+
         git commit -m '{{.Form.Msg}}'
       {{- else if eq .Form.Confirm "edit" -}}
 
+
         git commit -e -m '{{.Form.Msg}}'
       {{- else -}}
+
 
         echo "Commit cancelled" && exit 0
       {{- end -}}
@@ -63,11 +66,14 @@ customCommands:
     command: >
       {{- if eq .Form.Confirm "commit" -}}
 
+
         git commit -m '{{.Form.Msg}}'
       {{- else if eq .Form.Confirm "edit" -}}
 
+
         git commit -e -m '{{.Form.Msg}}'
       {{- else -}}
+
 
         echo "Commit cancelled" && exit 0
       {{- end -}}
@@ -94,7 +100,7 @@ gui:
       - '#cad3f5'
     searchingActiveBorderColor:
       - '#eed49f'
-  authorColors:
-    '*': '#b7bdf8'
-    'Raphaël CHARTIER': '#ed8796'
-    'Raphael CHARTIER': '#ed8796'
+    authorColors:
+      '*': '#b7bdf8'
+      'Raphaël CHARTIER': '#ed8796'
+      'Raphael CHARTIER': '#ed8796'
