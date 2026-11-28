@@ -108,35 +108,3 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/rachartier/dotfiles/main
 ```
 
 When it finishes, start `zsh` and try the config.
-
-## Dev container
-
-A portable environment with the dotfiles preinstalled, to use on any machine
-with Docker. `~/dev` is mounted into the container.
-
-With the script (installs Docker if needed, then starts or attaches to the
-container):
-
-```sh
-bash -c "$(curl -fsSL https://raw.githubusercontent.com/rachartier/dotfiles/main/.config/scripts/setup-container-env.sh)"
-```
-
-Or directly with Docker:
-
-```sh
-docker run -d -ti --privileged --net=host \
-    -v "$HOME/dev:/home/ubuntu/dev" \
-    -v "$HOME/.config/github-copilot:/home/ubuntu/.config/github-copilot" \
-    -v "/tmp/X11-unix:/tmp/X11-unix" \
-    -e DISPLAY="$DISPLAY" \
-    --name dotfile-dev --entrypoint zsh \
-    rachartier/dotfile-dev:latest
-docker exec -it dotfile-dev zsh
-```
-
-To build the image yourself:
-
-```sh
-cd ~/.config/dot-manager
-docker build --build-arg USER_NAME=ubuntu -t rachartier/dotfile-dev:latest .
-```
