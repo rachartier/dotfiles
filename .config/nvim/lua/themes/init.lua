@@ -13,7 +13,13 @@ local names = {
 
 M.current = "system"
 
+-- Colors read from the terminal; they replace the "system" theme while set.
+M.terminal_colors = nil
+
 function M.get_colors()
+  if M.current == "system" and M.terminal_colors then
+    return M.terminal_colors
+  end
   return require("themes." .. M.current .. ".theme")
 end
 
@@ -33,6 +39,15 @@ end
 function M.apply()
   require("plugins.utils.mini.base16").setup()
   vim.api.nvim_exec_autocmds("ColorScheme", { pattern = M.current })
+end
+
+--- Use colors read from the terminal for the "system" theme.
+---@param colors table<string, string>
+function M.set_terminal_colors(colors)
+  M.terminal_colors = colors
+  if M.current == "system" then
+    M.apply()
+  end
 end
 
 function M.available()

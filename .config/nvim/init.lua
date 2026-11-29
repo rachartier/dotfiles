@@ -42,6 +42,8 @@ end, {
   end,
 })
 
+require("themes.terminal").setup()
+
 require("autocmds")
 
 local function transparent_background()
