@@ -5,8 +5,6 @@
 
 local M = {}
 
-local colors = require("themes").get_colors()
-
 local utils = require("utils")
 
 function M.render()
@@ -97,16 +95,27 @@ local function set_winbar(bufnr)
   end
 end
 
-function M.setup()
+local function set_highlights()
+  local colors = require("themes").get_colors()
   local bg = utils.darken(colors.surface, 0.65)
 
   vim.api.nvim_set_hl(0, "Winbar", { bg = bg, fg = colors.subtle })
   vim.api.nvim_set_hl(0, "WinbarSeparator", { fg = colors.subtle, bg = bg })
   vim.api.nvim_set_hl(0, "WinbarDir", { fg = colors.mauve, bg = bg, bold = true, italic = true })
   vim.api.nvim_set_hl(0, "WinbarFile", { fg = colors.text, bg = bg })
+end
 
+function M.setup()
+  set_highlights()
+
+  local group = vim.api.nvim_create_augroup("custom_winbar", { clear = true })
+  vim.api.nvim_create_autocmd("ColorScheme", {
+    group = group,
+    desc = "recolor winbar",
+    callback = set_highlights,
+  })
   vim.api.nvim_create_autocmd("BufWinEnter", {
-    group = vim.api.nvim_create_augroup("custom_winbar", { clear = true }),
+    group = group,
     desc = "attach winbar",
     callback = function(args)
       local bufnr = args.buf

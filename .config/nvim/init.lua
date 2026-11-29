@@ -44,6 +44,11 @@ end, {
 
 require("autocmds")
 
-vim.defer_fn(function()
+local function transparent_background()
   vim.api.nvim_set_hl(0, "Normal", { bg = "none" })
-end, 50)
+end
+vim.defer_fn(transparent_background, 50)
+vim.api.nvim_create_autocmd("ColorScheme", {
+  callback = transparent_background,
+  desc = "keep the background transparent after a theme change",
+})

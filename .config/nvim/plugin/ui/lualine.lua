@@ -12,7 +12,7 @@ else
   vim.o.laststatus = 0
 end
 
-vim.schedule(function()
+local function setup_lualine()
   local function get_vlinecount_str()
     local raw_count = vim.fn.line(".") - vim.fn.line("v")
     raw_count = raw_count < 0 and raw_count - 1 or raw_count + 1
@@ -228,6 +228,8 @@ vim.schedule(function()
     lualine_z = {},
   }
 
+  -- The auto theme reads the current highlights once, when first required.
+  package.loaded["lualine.themes.auto"] = nil
   local theme = require("lualine.themes.auto")
   theme.normal.a = { bg = colors.blue, fg = colors.base, gui = "bold" }
   for _, section in pairs(theme) do
@@ -254,4 +256,10 @@ vim.schedule(function()
     sections = sections,
     inactive_sections = sections,
   })
-end)
+end
+
+vim.schedule(setup_lualine)
+vim.api.nvim_create_autocmd("ColorScheme", {
+  callback = setup_lualine,
+  desc = "recolor lualine",
+})
