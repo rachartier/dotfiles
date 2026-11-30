@@ -4,7 +4,8 @@ source "$DOT_MANAGER_DIR/helper.sh"
 
 # Write %AppData%\rex\init.lua so the Windows Rex server loads the config kept in WSL.
 use_tool_rex() {
-	if [ -z "$WSL_DISTRO_NAME" ]; then
+	# WSL_DISTRO_NAME is missing in shells reached over ssh, so check the kernel instead.
+	if ! grep -qi microsoft /proc/sys/kernel/osrelease; then
 		log "error" "Not running in WSL."
 		return 1
 	fi
@@ -20,7 +21,8 @@ use_tool_rex() {
 
 	local stub_dir
 	stub_dir="$(wslpath "$appdata")/rex"
-	local wsl_config="\\\\wsl.localhost\\$WSL_DISTRO_NAME${HOME//\//\\}\\.config\\rex\\init.lua"
+	local wsl_config
+	wsl_config=$(wslpath -w "$HOME/.config/rex/init.lua") || return 1
 
 	mkdir -p "$stub_dir" || return 1
 	cat >"$stub_dir/init.lua" <<EOF
