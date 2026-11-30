@@ -1,14 +1,20 @@
 #!/usr/bin/env bash
 # fzf-pick a git project under ~/dev and open it as a tmux session.
+# --list prints the projects as path<TAB>date<TAB>name instead (used by Rex's init.lua).
 set -uo pipefail
 
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/dev-projects.tsv"
 refresh=""
+list=""
 
 for arg in "$@"; do
     case "$arg" in
-        --refresh) refresh=1 ;;
-        *) echo "usage: ${0##*/} [--refresh]" >&2; exit 64 ;;
+    --refresh) refresh=1 ;;
+    --list) list=1 ;;
+    *)
+        echo "usage: ${0##*/} [--refresh] [--list]" >&2
+        exit 64
+        ;;
     esac
 done
 
@@ -34,17 +40,23 @@ build_list() {
             }
         }' |
         sort -t'|' -k1,1r |
-        awk -F'|' '{ print $3 " :: \033[38;5;4m[" $2 "]\033[0m " $4 }'
+        awk -F'|' -v OFS='\t' '{ print $3, $2, $4 }'
 }
 
 pick() {
-    fzf --ansi --with-nth 3,4,5 \
-        --prompt="tmux session> " \
-        --preview "eza --color=always --long --no-filesize --icons=always --no-time --no-user --no-permissions {1}"
+    awk -F'\t' '{ print $1 " :: \033[38;5;4m[" $2 "]\033[0m " $3 }' |
+        fzf --ansi --with-nth 3,4,5 \
+            --prompt="session> " \
+            --preview "eza --color=always --long --no-filesize --icons=always --no-time --no-user --no-permissions {1}"
 }
 
 open_session() {
     local project=$1 name=$2
+    # Inside Rex, init.lua's projects action creates and shows the session.
+    if [ -n "${REX_BLOCK:-}" ]; then
+        "$HOME/.config/rex/rex-here" do projects path="$project" >/dev/null
+        return
+    fi
     if ! tmux has-session -t "=$name" 2>/dev/null; then
         tmux new-session -ds "$name" -c "$project" -n "$name"
     fi
@@ -68,6 +80,11 @@ if [ -n "$refresh" ] || [ ! -s "$cache" ]; then
 else
     # Refresh while fzf is open: the popup closing after the pick would SIGHUP it.
     (build_list >"$cache.$$" && mv "$cache.$$" "$cache" || rm -f "$cache.$$") >/dev/null 2>&1 &
+fi
+
+if [ -n "$list" ]; then
+    cat "$cache"
+    exit 0
 fi
 
 selection=$(pick <"$cache")

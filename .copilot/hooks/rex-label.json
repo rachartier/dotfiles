@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "type": "command",
+        "bash": "$HOME/.config/rex/agent-label.sh copilot",
+        "timeoutSec": 5
+      }
+    ],
+    "sessionEnd": [
+      {
+        "type": "command",
+        "bash": "$HOME/.config/rex/agent-label.sh shell",
+        "timeoutSec": 5
+      }
+    ]
+  }
+}

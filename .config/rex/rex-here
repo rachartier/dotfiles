@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Runs rex against the server that holds this pane ($REX_BLOCK): the WSL
+# server, or the Windows one for panes the Windows app opened, which the WSL
+# rex can't reach.
+set -uo pipefail
+
+if [[ -n ${REX_BLOCK:-} ]] &&
+	! rex --autostart=false --timeout 2s block inspect "$REX_BLOCK" >/dev/null 2>&1 &&
+	windows_rex=$("$HOME/.config/rex/windows-rex"); then
+	exec "$windows_rex" "$@"
+fi
+exec rex "$@"

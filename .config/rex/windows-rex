@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Prints the path of the Windows Rex CLI (rex.com) as WSL sees it. Fails outside
+# WSL or when Rex for Windows isn't installed. The path is cached because asking
+# Windows for %LOCALAPPDATA% takes a moment.
+set -euo pipefail
+
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/rex/windows-rex
+
+if [[ -r $cache ]]; then
+	path=$(<"$cache")
+	if [[ -x $path ]]; then
+		echo "$path"
+		exit 0
+	fi
+fi
+
+command -v wslpath >/dev/null || exit 1
+cmd=$(wslpath -u 'C:\Windows\System32\cmd.exe')
+# cmd.exe warns about UNC paths when started from a WSL directory.
+local_app_data=$(cd "$(dirname "$cmd")" && "$cmd" /c 'echo %LOCALAPPDATA%' | tr -d '\r')
+path="$(wslpath -u "$local_app_data")/Superlogical/Rex/rex.com"
+[[ -x $path ]] || exit 1
+
+mkdir -p "$(dirname "$cache")"
+echo "$path" >"$cache"
+echo "$path"

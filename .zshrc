@@ -132,3 +132,29 @@ bindkey "^[[1;5A" history-substring-search-up
 bindkey "^[[1;5B" history-substring-search-down
 
 export MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA
+
+# Report the current directory to the terminal (OSC 7) so Rex splits open here.
+_rex_osc7() { printf '\e]7;file://%s%s\e\\' "$HOST" "${PWD// /%20}" }
+autoload -Uz add-zsh-hook
+add-zsh-hook chpwd _rex_osc7
+_rex_osc7
+
+# tmux popup keys, opening init.lua's floating panes until Rex reads keybindings.
+# Rex sends Alt-Shift-<key> as Alt-<key>: Alt-Shift-P arrives as ^[p (the NVIDIA
+# app takes the real Alt-p first), and dotfiles Neogit moves to Ctrl-Alt-g.
+if [[ -n ${REX_BLOCK:-} ]]; then
+    _rex_popup() {
+        ~/.config/rex/rex-here do "${WIDGET#_rex_}" >/dev/null 2>&1 || zle -M "rex: ${WIDGET#_rex_} failed"
+    }
+    typeset -A _rex_popup_keys=(
+        '^[p' projects_popup
+        '^[i' ip_popup
+        '^[g' neogit_popup
+        '^[^G' neogit_dotfiles_popup
+    )
+    for key action in ${(kv)_rex_popup_keys}; do
+        zle -N _rex_$action _rex_popup
+        bindkey $key _rex_$action
+    done
+    unset _rex_popup_keys key action
+fi
