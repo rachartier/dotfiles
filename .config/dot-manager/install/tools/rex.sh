@@ -4,33 +4,48 @@ source "$DOT_MANAGER_DIR/helper.sh"
 
 # Write %AppData%\rex\init.lua so the Windows Rex server loads the config kept in WSL.
 use_tool_rex() {
-	# WSL_DISTRO_NAME is missing in shells reached over ssh, so check the kernel instead.
-	if ! grep -qi microsoft /proc/sys/kernel/osrelease; then
-		log "error" "Not running in WSL."
+	local users_dir
+	users_dir=$(wslpath -u 'C:\Users') || return 1
+
+	echo "Windows profiles in $users_dir:"
+	ls -1 "$users_dir"
+
+	local windows_user
+	read -r -e -p "Windows user: " windows_user
+	local roaming="$users_dir/$windows_user/AppData/Roaming"
+	if [ -z "$windows_user" ] || [ ! -d "$roaming" ]; then
+		log "error" "$roaming not found."
 		return 1
 	fi
 
-	local cmd_exe="/mnt/c/Windows/System32/cmd.exe"
-	local appdata
-	# cmd.exe refuses a UNC working directory, so run it from a Windows drive.
-	appdata=$(cd /mnt/c && "$cmd_exe" /c 'echo %APPDATA%' 2>/dev/null | tr -d '\r')
-	if [ -z "$appdata" ] || [ "$appdata" = "%APPDATA%" ]; then
-		log "error" "Could not read %APPDATA% from $cmd_exe."
+	local detected_distro
+	detected_distro=$(wslpath -w / | cut -d '\' -f 4)
+	local distro
+	read -r -e -p "WSL distro name: " -i "$detected_distro" distro
+	if [ -z "$distro" ]; then
+		log "error" "No distro name given."
 		return 1
 	fi
 
-	local stub_dir
-	stub_dir="$(wslpath "$appdata")/rex"
-	local wsl_config
-	wsl_config=$(wslpath -w "$HOME/.config/rex/init.lua") || return 1
+	local stub="$roaming/rex/init.lua"
+	local wsl_config="\\\\wsl.localhost\\$distro${HOME//\//\\}\\.config\\rex\\init.lua"
+	echo "Write $stub"
+	printf 'loading %s\n' "$wsl_config"
 
-	mkdir -p "$stub_dir" || return 1
-	cat >"$stub_dir/init.lua" <<EOF
+	local answer
+	read -r -p "Continue? [y/N] " answer
+	if [ "$answer" != "y" ]; then
+		log "info" "Cancelled."
+		return 0
+	fi
+
+	mkdir -p "$(dirname "$stub")" || return 1
+	cat >"$stub" <<EOF
 -- Shared Rex config lives in WSL.
 dofile([[$wsl_config]])
 EOF
 
-	log "success" "Wrote $stub_dir/init.lua"
+	log "success" "Wrote $stub"
 }
 
 use_tool_rex "$@"
