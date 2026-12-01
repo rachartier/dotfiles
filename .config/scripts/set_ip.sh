@@ -4,17 +4,22 @@ set -euo pipefail
 iface=eth0
 presets=(192.168.1.137 192.168.123.137)
 
-out=$(printf '%s\n' "${presets[@]}" | "$HOME/.fzf/bin/fzf" --print-query \
-    --prompt "IP> " || true)
-
-query=$(sed -n 1p <<<"$out")
-choice=$(sed -n 2p <<<"$out")
-
-# A fully typed IP wins over the highlighted preset.
-if [[ $query =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
-    ip=$query
+# An IP argument (from Rex's picker) skips fzf.
+if [[ $# -gt 0 ]]; then
+    ip=$1
 else
-    ip=$choice
+    out=$(printf '%s\n' "${presets[@]}" | "$HOME/.fzf/bin/fzf" --print-query \
+        --prompt "IP> " || true)
+
+    query=$(sed -n 1p <<<"$out")
+    choice=$(sed -n 2p <<<"$out")
+
+    # A fully typed IP wins over the highlighted preset.
+    if [[ $query =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+        ip=$query
+    else
+        ip=$choice
+    fi
 fi
 
 [[ -n $ip ]] || {

@@ -143,7 +143,28 @@ end
 rex.bind("alt+s", "session.switch")
 
 -- Popups. 0.5 is tmux's default popup size, which these two had.
-popup("ip_popup", "Set IP", "$HOME/.config/scripts/set_ip.sh", 0.5)
+-- Set IP: pick a preset here; "Other…" opens set_ip.sh's fzf to type one.
+-- Either way the change runs in a popup, because it needs sudo.
+local SET_IP = "$HOME/.config/scripts/set_ip.sh"
+rex.action{
+  name = "ip_popup",
+  title = "Set IP",
+  run = function()
+    local ip = rex.ui.pick{
+      title = "Set IP",
+      items = {
+        { id = "192.168.1.137", title = "192.168.1.137" },
+        { id = "192.168.123.137", title = "192.168.123.137" },
+        { id = "other", title = "Other…" },
+      },
+    }
+    if ip == "other" then
+      open_popup(SET_IP, 0.5)
+    elseif ip ~= nil then
+      open_popup(SET_IP .. " " .. ip, 0.5)
+    end
+  end,
+}
 popup("projects_popup", "Projects (fzf)", "$HOME/.config/scripts/projects.sh", 0.5)
 local NEOGIT = [[TMUX_NEOGIT_POPUP=1 nvim -c 'lua require("neogit").open({ kind = "replace" })']]
 popup("neogit_popup", "Neogit", NEOGIT)
