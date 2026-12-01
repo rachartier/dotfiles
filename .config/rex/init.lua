@@ -65,8 +65,9 @@ end
 -- Equivalent of ~/.config/scripts/projects.sh: pick a git project under ~/dev
 -- and switch to its session. Reads the list projects.sh caches, so Windows
 -- doesn't have to run wsl.exe (which flashes a console window).
+-- On Windows, the WSL home is in the \\wsl.localhost path this file loads from.
 local PROJECTS_CACHE = ON_WINDOWS
-  and [[\\wsl.localhost\Ubuntu\home\rachartier\.cache\dev-projects.tsv]]
+  and debug.getinfo(1, "S").source:match("^@?(.*)\\%.config\\rex\\init%.lua$") .. "\\.cache\\dev-projects.tsv"
   or os.getenv("HOME") .. "/.cache/dev-projects.tsv"
 
 local function list_projects()
