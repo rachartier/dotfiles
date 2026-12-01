@@ -7,21 +7,13 @@ local PREFIX = "[Backquote]"
 local TERMINAL = "com.superlogical.terminal"
 local SHELL = "com.superlogical.terminal.shell"
 
--- The Windows-local server loads this same file (see %AppData%\rex\init.lua);
--- there, popups run their Linux command through WSL.
+-- The Windows app takes its shortcuts from the Windows server it starts, so
+-- that server loads this file too (%AppData%\rex\init.lua). There, nothing
+-- may run wsl.exe through rex.exec: it flashes a console window.
 local ON_WINDOWS = package.config:sub(1, 1) == "\\"
 
 local function prefixed(key, action, args)
   rex.bind(PREFIX .. ">" .. key, action, args)
-end
-
--- argv running `script` in a Linux login shell, through WSL on Windows,
--- where it starts in `dir` (~ by default). On Linux the block's cwd sets it.
-local function linux_shell(shell, script, dir)
-  if ON_WINDOWS then
-    return { "wsl.exe", "--cd", dir or "~", "-e", shell, "-lc", script }
-  end
-  return { shell, "-lc", script }
 end
 
 -- Directory the focused terminal last reported, or nil.
@@ -56,8 +48,10 @@ local function popup(name, title, command, size)
           options = {
             -- A login shell skips .zshrc, which is where PATH (fzf, nvim) and
             -- the fzf colors come from.
-            command = linux_shell("/usr/bin/zsh", "source ~/.dotfile_profile; " .. command, dir),
-            cwd = (not ON_WINDOWS) and dir or nil,
+            -- The popup opens in the focused session, which is on the WSL
+            -- server even when the Windows server runs this action.
+            command = { "/usr/bin/zsh", "-lc", "source ~/.dotfile_profile; " .. command },
+            cwd = dir,
           },
         },
       }
@@ -69,66 +63,54 @@ local function popup(name, title, command, size)
 end
 
 -- Equivalent of ~/.config/scripts/projects.sh: pick a git project under ~/dev
--- and switch to its session, creating it in the project directory if needed.
-local function list_projects()
-  local result = rex.exec(linux_shell("/usr/bin/bash", "$HOME/.config/scripts/projects.sh --list"))
-  if not result.ok then
-    error("projects.sh --list failed: " .. result.stderr, 0)
-  end
+-- and switch to its session. Reads the list projects.sh caches, so Windows
+-- doesn't have to run wsl.exe (which flashes a console window).
+local PROJECTS_CACHE = ON_WINDOWS
+  and [[\\wsl.localhost\Ubuntu\home\rachartier\.cache\dev-projects.tsv]]
+  or os.getenv("HOME") .. "/.cache/dev-projects.tsv"
 
+local function list_projects()
+  local file = assert(io.open(PROJECTS_CACHE), "no project list: run projects.sh once")
   local items = {}
-  for path, date, name in result.stdout:gmatch("([^\t\n]+)\t([^\t\n]+)\t([^\n]+)") do
-    items[#items + 1] = { id = path, title = name, subtitle = date, detail = path }
+  for path, date, name in file:read("*a"):gmatch("([^\t\n]+)\t([^\t\n]+)\t([^\n]+)") do
+    items[#items + 1] = { id = path, title = name, subtitle = date }
   end
+  file:close()
   return items
 end
 
-local function find_session(label)
-  for _, session in ipairs(rex.call("session.list", {}).sessions) do
-    if session.label == label then
-      return session.session_id
-    end
-  end
-  return nil
-end
-
--- Without a path, asks for one in the app. projects.sh passes the path it
--- picked with fzf: `rex do projects path=...`.
+-- projects.sh passes the path it picked with fzf: `rex do projects path=...`.
 rex.action{
   name = "projects",
   title = "Projects…",
   args = { path = "string?" },
   run = function(_, args)
-    local path = args and args.path
+    local path = args and args.path or rex.ui.pick{ title = "Projects", items = list_projects() }
     if path == nil then
-      local picked, err = rex.ui.pick{ title = "Projects", items = list_projects() }
-      if err ~= nil then
-        error("project picker failed: " .. tostring(err), 0)
-      end
-      if picked == nil then
-        return
-      end
-      path = picked
+      return
     end
 
     -- Same session name as projects.sh gives its tmux session.
     local label = path:match("[^/]+$"):gsub("%.", "_")
-    local session_id = find_session(label)
-    if session_id == nil then
-      session_id = rex.call("session.create", {
-        label = label,
-        initial_windows = { {
-          window_label = label,
-          layout = rex.layout.block{
-            flavor = SHELL,
-            options = ON_WINDOWS
-              and { command = { "wsl.exe", "--cd", path, "-e", "/usr/bin/zsh", "-l" } }
-              or { cwd = path },
-          },
-        } },
-      }).session_id
+    for _, session in ipairs(rex.call("session.list", {}).sessions) do
+      if session.label == label then
+        rex.client.queue("session.select", { session_id = session.session_id })
+        return
+      end
     end
 
+    local session_id = rex.call("session.create", {
+      label = label,
+      initial_windows = { {
+        window_label = label,
+        layout = rex.layout.block{
+          flavor = SHELL,
+          options = ON_WINDOWS
+            and { command = { "wsl.exe", "--cd", path, "-e", "/usr/bin/zsh", "-l" } }
+            or { cwd = path },
+        },
+      } },
+    }).session_id
     rex.client.queue("session.select", { session_id = session_id })
   end,
 }
@@ -157,8 +139,7 @@ end
 -- Sessions: native switcher instead of the tmux fzf script.
 rex.bind("alt+s", "session.switch")
 
--- Popups. Until the app applies these bindings, the zsh widgets at the end of
--- ~/.zshrc open them. 0.5 is tmux's default popup size, which these two had.
+-- Popups. 0.5 is tmux's default popup size, which these two had.
 popup("ip_popup", "Set IP", "$HOME/.config/scripts/set_ip.sh", 0.5)
 popup("projects_popup", "Projects (fzf)", "$HOME/.config/scripts/projects.sh", 0.5)
 local NEOGIT = [[TMUX_NEOGIT_POPUP=1 nvim -c 'lua require("neogit").open({ kind = "replace" })']]
@@ -168,7 +149,7 @@ popup("glab_popup", "glab-tui", "glab-tui")
 popup("lazydocker_popup", "lazydocker", "lazydocker")
 
 rex.bind("alt+i", "ip_popup")
-rex.bind("alt+shift+p", "projects_popup")
+rex.bind("alt+shift+p", "projects")
 rex.bind("alt+g", "neogit_popup")
 rex.bind("alt+shift+g", "neogit_dotfiles_popup")
 rex.bind("alt+b", "glab_popup")
@@ -216,13 +197,18 @@ prefixed("r", "reload_config")
 -- Session and tab names (naming.lua). Temporary: see naming-watch.sh for
 -- what replaces this block once init.lua runs rex.on handlers.
 local function start_naming_watch()
-  local result = rex.exec(linux_shell(
+  local result = rex.exec({
     "/usr/bin/bash",
-    "setsid -f $HOME/.config/rex/naming-watch.sh >/dev/null 2>&1"
-  ))
+    "-lc",
+    "setsid -f $HOME/.config/rex/naming-watch.sh >/dev/null 2>&1",
+  })
   if not result.ok then
     error("naming-watch.sh failed to start: " .. result.stderr, 0)
   end
 end
 
-start_naming_watch()
+-- On Windows this would flash a console; the WSL server's watcher already
+-- covers the Windows server too.
+if not ON_WINDOWS then
+  start_naming_watch()
+end
