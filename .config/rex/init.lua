@@ -31,33 +31,35 @@ end
 -- `command` through zsh in the focused pane's directory and closes when it
 -- exits. `size` is its width and height as a fraction of the window, 0.9 by
 -- default.
-local function popup(name, title, command, size)
+local function open_popup(command, size)
   size = size or 0.9
   local margin = (1 - size) / 2
+  local _, err = rex.session.new_layer{
+    bounds = { margin, margin, size, size },
+    focus = true,
+    layout = rex.layout.block{
+      flavor = SHELL,
+      options = {
+        -- A login shell skips .zshrc, which is where PATH (fzf, nvim) and
+        -- the fzf colors come from.
+        -- The popup opens in the focused session, which is on the WSL
+        -- server even when the Windows server runs this action.
+        command = { "/usr/bin/zsh", "-lc", "source ~/.dotfile_profile; " .. command },
+        cwd = current_dir(),
+      },
+    },
+  }
+  if err ~= nil then
+    error(err, 0)
+  end
+end
 
+local function popup(name, title, command, size)
   rex.action{
     name = name,
     title = title,
     run = function()
-      local dir = current_dir()
-      local _, err = rex.session.new_layer{
-        bounds = { margin, margin, size, size },
-        focus = true,
-        layout = rex.layout.block{
-          flavor = SHELL,
-          options = {
-            -- A login shell skips .zshrc, which is where PATH (fzf, nvim) and
-            -- the fzf colors come from.
-            -- The popup opens in the focused session, which is on the WSL
-            -- server even when the Windows server runs this action.
-            command = { "/usr/bin/zsh", "-lc", "source ~/.dotfile_profile; " .. command },
-            cwd = dir,
-          },
-        },
-      }
-      if err ~= nil then
-        error(err, 0)
-      end
+      open_popup(command, size)
     end,
   }
 end
