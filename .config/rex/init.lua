@@ -67,6 +67,31 @@ local function popup(name, title, command, size)
   }
 end
 
+-- The app runs every action on its own server. When the focused session is
+-- on another host, ctx.server names it; every host loads this same file.
+local function session_host(ctx)
+  return ctx.server and rex.server(ctx.server) or rex
+end
+
+-- Runs one of this file's actions on the focused session's host, so it reads
+-- that host's files.
+-- The file's own server takes rex.invoke: Lua here can't call back into it.
+local function invoke_on_host(ctx, name)
+  if ctx.server == nil then
+    local result, err = rex.invoke(name)
+    if err ~= nil then
+      error(err, 0)
+    end
+    return result
+  end
+
+  local reply, err = rex.server(ctx.server).call("client.action", { action = name })
+  if err ~= nil then
+    error(ctx.server .. ": " .. tostring(err), 0)
+  end
+  return reply.result
+end
+
 -- Equivalent of ~/.config/scripts/projects.sh: pick a git project under ~/dev
 -- and switch to its session. Reads the list projects.sh caches, so Windows
 -- doesn't have to run wsl.exe (which flashes a console window).
@@ -81,39 +106,45 @@ end
 
 local PROJECTS_CACHE = home_file(".cache/dev-projects.tsv")
 
-local function list_projects()
-  local file = assert(io.open(PROJECTS_CACHE), "no project list: run projects.sh once")
-  local items = {}
-  for path, date, name in file:read("*a"):gmatch("([^\t\n]+)\t([^\t\n]+)\t([^\n]+)") do
-    items[#items + 1] = { id = path, title = name, subtitle = date }
-  end
-  file:close()
-  return items
-end
+rex.action{
+  name = "project_list",
+  title = "List Projects (data)",
+  run = function()
+    local file = assert(io.open(PROJECTS_CACHE), "no project list: run projects.sh once")
+    local items = {}
+    for path, date, name in file:read("*a"):gmatch("([^\t\n]+)\t([^\t\n]+)\t([^\n]+)") do
+      items[#items + 1] = { id = path, title = name, subtitle = date }
+    end
+    file:close()
+    return items
+  end,
+}
 
 -- projects.sh passes the path it picked with fzf: `rex do projects path=...`.
 rex.action{
   name = "projects",
   title = "Projects…",
   args = { path = "string?" },
-  run = function(_, args)
-    local path = args and args.path or rex.ui.pick{ title = "Projects", items = list_projects() }
+  run = function(ctx, args)
+    local path = args and args.path
+      or rex.ui.pick{ title = "Projects", items = invoke_on_host(ctx, "project_list") }
     if path == nil then
       return
     end
 
+    -- The path comes from the focused session's host, so the session goes there.
+    local host = session_host(ctx)
+
     -- Same session name as projects.sh gives its tmux session.
     local label = path:match("[^/]+$"):gsub("%.", "_")
-    for _, session in ipairs(rex.call("session.list", {}).sessions) do
+    for _, session in ipairs(host.call("session.list", {}).sessions) do
       if session.label == label then
         rex.client.queue("session.select", { session_id = session.session_id })
         return
       end
     end
 
-    -- The session lands on the WSL server even when the Windows server runs
-    -- this action, so the path is a plain WSL cwd there too.
-    local session_id = rex.call("session.create", {
+    local session_id = host.call("session.create", {
       label = label,
       initial_windows = { {
         window_label = label,
@@ -164,22 +195,26 @@ rex.bind("shift+down", "session.next")
 -- Popups. 0.5 is tmux's default popup size, which these two had.
 -- Set IP: pick a preset, or type an IP straight into the picker. The change
 -- runs in a popup, because it needs sudo.
--- Presets come from the file set_ip.sh reads, so Windows needn't run wsl.exe.
 local SET_IP = "$HOME/.config/scripts/set_ip.sh"
 local IP_PRESETS = home_file(".config/scripts/ip-presets.tsv")
 
-local function list_ip_presets()
-  -- The file stays out of the dotfiles; without it, there are no presets.
-  local items = {}
-  local file = io.open(IP_PRESETS)
-  if file ~= nil then
-    for name, ip in file:read("*a"):gmatch("([^\t\n]+)\t([^\n]+)") do
-      items[#items + 1] = { id = ip, title = ip, subtitle = name, icon = "globe" }
+rex.action{
+  name = "ip_preset_list",
+  title = "List IP Presets (data)",
+  run = function()
+    -- Presets are per host and stay out of the dotfiles; a host without the
+    -- file has none.
+    local items = {}
+    local file = io.open(IP_PRESETS)
+    if file ~= nil then
+      for name, ip in file:read("*a"):gmatch("([^\t\n]+)\t([^\n]+)") do
+        items[#items + 1] = { id = ip, title = ip, subtitle = name, icon = "globe" }
+      end
+      file:close()
     end
-    file:close()
-  end
-  return items
-end
+    return items
+  end,
+}
 
 -- The IP goes into a shell command, so only a dotted quad gets through.
 local function valid_ip(text)
@@ -198,11 +233,11 @@ end
 rex.action{
   name = "ip_popup",
   title = "Set IP",
-  run = function()
+  run = function(ctx)
     local answer = rex.ui.pick{
       title = "Set IP",
       placeholder = "Pick a preset or type an IP",
-      items = list_ip_presets(),
+      items = invoke_on_host(ctx, "ip_preset_list"),
       allow_other = true,
     }
     if answer == nil then
