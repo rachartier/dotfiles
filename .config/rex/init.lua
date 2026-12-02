@@ -105,15 +105,15 @@ rex.action{
       end
     end
 
+    -- The session lands on the WSL server even when the Windows server runs
+    -- this action, so the path is a plain WSL cwd there too.
     local session_id = rex.call("session.create", {
       label = label,
       initial_windows = { {
         window_label = label,
         layout = rex.layout.block{
           flavor = SHELL,
-          options = ON_WINDOWS
-            and { command = { "wsl.exe", "--cd", path, "-e", "/usr/bin/zsh", "-l" } }
-            or { cwd = path },
+          options = { cwd = path },
         },
       } },
     }).session_id
