@@ -192,31 +192,8 @@ rex.bind("alt+shift+g", "neogit_dotfiles_popup")
 rex.bind("alt+b", "glab_popup")
 rex.bind("alt+d", "lazydocker_popup")
 
-rex.action{
-  name = "close_tab_confirm",
-  title = "Close Tab (confirm)",
-  run = function()
-    local answer = rex.ui.pick{
-      title = "Close this tab?",
-      items = {
-        { id = "yes", title = "Close tab" },
-        { id = "no", title = "Cancel" },
-      },
-    }
-    if answer == "yes" then
-      rex.client.queue("client.tab.close")
-    end
-  end,
-}
-
--- Prefix bindings. AZERTY: < and > share [IntlBackslash], . is shift+;, + is shift+=.
-prefixed("k", "close_tab_confirm")
-prefixed("[IntlBackslash]", "pane.resize", { direction = "left", amount = 5 })
-prefixed("shift+[IntlBackslash]", "pane.resize", { direction = "right", amount = 5 })
-prefixed("-", "pane.resize", { direction = "down", amount = 5 })
-prefixed("shift+=", "pane.resize", { direction = "up", amount = 5 })
-prefixed("shift+;", "client.palette.toggle")
-prefixed("a", "pane.focus_previous")
+-- Prefix bindings.
+prefixed("c", "client.tab.new")
 prefixed("space", "pane.go_to")
 
 -- client.config.reload alone leaves the server on its old init.lua.
