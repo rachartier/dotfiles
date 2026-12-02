@@ -71,9 +71,15 @@ end
 -- and switch to its session. Reads the list projects.sh caches, so Windows
 -- doesn't have to run wsl.exe (which flashes a console window).
 -- On Windows, the WSL home is in the \\wsl.localhost path this file loads from.
-local PROJECTS_CACHE = ON_WINDOWS
-  and debug.getinfo(1, "S").source:match("^@?(.*)\\%.config\\rex\\init%.lua$") .. "\\.cache\\dev-projects.tsv"
-  or os.getenv("HOME") .. "/.cache/dev-projects.tsv"
+local function home_file(path)
+  if ON_WINDOWS then
+    local home = debug.getinfo(1, "S").source:match("^@?(.*)\\%.config\\rex\\init%.lua$")
+    return home .. "\\" .. path:gsub("/", "\\")
+  end
+  return os.getenv("HOME") .. "/" .. path
+end
+
+local PROJECTS_CACHE = home_file(".cache/dev-projects.tsv")
 
 local function list_projects()
   local file = assert(io.open(PROJECTS_CACHE), "no project list: run projects.sh once")
