@@ -3,7 +3,6 @@
 -- The tmux prefix ² (AZERTY) is the physical key [Backquote]; prefix
 -- bindings become sequences "[Backquote]>key".
 
-local PREFIX = "[Backquote]"
 local TERMINAL = "com.superlogical.terminal"
 local SHELL = "com.superlogical.terminal.shell"
 
@@ -11,6 +10,10 @@ local SHELL = "com.superlogical.terminal.shell"
 -- that server loads this file too (%AppData%\rex\init.lua). There, nothing
 -- may run wsl.exe through rex.exec: it flashes a console window.
 local ON_WINDOWS = package.config:sub(1, 1) == "\\"
+
+-- The Windows app ignores [Backquote] and reads ² as the US ' key, which
+-- shares its virtual key code on AZERTY.
+local PREFIX = ON_WINDOWS and "'" or "[Backquote]"
 
 local function prefixed(key, action, args)
   rex.bind(PREFIX .. ">" .. key, action, args)
@@ -118,8 +121,16 @@ rex.action{
   end,
 }
 
--- Prefix: ²² sends a literal ² (send-prefix).
-prefixed(PREFIX, "pane.send_key", { key = PREFIX })
+-- Prefix: ²² types a literal ² (send-prefix). Written as text because on
+-- Windows the prefix key is named ', which pane.send_key would send.
+rex.action{
+  name = "send_prefix",
+  title = "Type ²",
+  run = function()
+    rex.block.call(TERMINAL, "write", { data = "²" })
+  end,
+}
+prefixed(PREFIX, "send_prefix")
 
 -- Tabs (tmux windows).
 rex.bind("shift+left", "client.tab.previous")
