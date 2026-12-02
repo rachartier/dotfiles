@@ -207,7 +207,7 @@ rex.action{
     local items = {}
     local file = io.open(IP_PRESETS)
     if file ~= nil then
-      for name, ip in file:read("*a"):gmatch("([^\t\n]+)\t([^\n]+)") do
+      for name, ip in file:read("*a"):gmatch("(%S+) +(%S+)") do
         items[#items + 1] = { id = ip, title = ip, subtitle = name, icon = "globe" }
       end
       file:close()
