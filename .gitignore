@@ -1,0 +1,4 @@
+.cfg
+
+# Local IP presets: they would leak network addresses.
+.config/scripts/ip-presets.tsv

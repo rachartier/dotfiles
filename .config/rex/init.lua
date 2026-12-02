@@ -162,26 +162,62 @@ rex.bind("shift+up", "session.previous")
 rex.bind("shift+down", "session.next")
 
 -- Popups. 0.5 is tmux's default popup size, which these two had.
--- Set IP: pick a preset here; "Other…" opens set_ip.sh's fzf to type one.
--- Either way the change runs in a popup, because it needs sudo.
+-- Set IP: pick a preset, or type an IP straight into the picker. The change
+-- runs in a popup, because it needs sudo.
+-- Presets come from the file set_ip.sh reads, so Windows needn't run wsl.exe.
 local SET_IP = "$HOME/.config/scripts/set_ip.sh"
+local IP_PRESETS = home_file(".config/scripts/ip-presets.tsv")
+
+local function list_ip_presets()
+  -- The file stays out of the dotfiles; without it, there are no presets.
+  local items = {}
+  local file = io.open(IP_PRESETS)
+  if file ~= nil then
+    for name, ip in file:read("*a"):gmatch("([^\t\n]+)\t([^\n]+)") do
+      items[#items + 1] = { id = ip, title = ip, subtitle = name, icon = "globe" }
+    end
+    file:close()
+  end
+  return items
+end
+
+-- The IP goes into a shell command, so only a dotted quad gets through.
+local function valid_ip(text)
+  local octets = { text:match("^(%d+)%.(%d+)%.(%d+)%.(%d+)$") }
+  if #octets ~= 4 then
+    return false
+  end
+  for _, octet in ipairs(octets) do
+    if tonumber(octet) > 255 then
+      return false
+    end
+  end
+  return true
+end
+
 rex.action{
   name = "ip_popup",
   title = "Set IP",
   run = function()
-    local ip = rex.ui.pick{
+    local answer = rex.ui.pick{
       title = "Set IP",
-      items = {
-        { id = "192.168.1.137", title = "192.168.1.137" },
-        { id = "192.168.123.137", title = "192.168.123.137" },
-        { id = "other", title = "Other…" },
-      },
+      placeholder = "Pick a preset or type an IP",
+      items = list_ip_presets(),
+      allow_other = true,
     }
-    if ip == "other" then
-      open_popup(SET_IP, 0.5)
-    elseif ip ~= nil then
-      open_popup(SET_IP .. " " .. ip, 0.5)
+    if answer == nil then
+      return
     end
+
+    -- With allow_other, typed text comes back as a table, not a plain ID.
+    if type(answer) == "table" then
+      answer = answer.text or (answer.ids and answer.ids[1]) or answer.id
+    end
+    local ip = tostring(answer):match("^%s*(.-)%s*$")
+    if not valid_ip(ip) then
+      error("not an IP: " .. ip, 0)
+    end
+    open_popup(SET_IP .. " " .. ip, 0.5)
   end,
 }
 popup("projects_popup", "Projects (fzf)", "$HOME/.config/scripts/projects.sh", 0.5)
