@@ -3,6 +3,20 @@
 source "$DOT_MANAGER_DIR/helper.sh"
 
 REX_DOTFILES_APP_DIR="$HOME/.config/rex/windows"
+REX_ANSWERS_FILE="$DOT_MANAGER_CACHE_DIR/rex-answers"
+
+# Print the answer saved for $1 by an earlier run, or nothing.
+__rex_recall() {
+	[ -f "$REX_ANSWERS_FILE" ] && sed -n "s/^$1=//p" "$REX_ANSWERS_FILE"
+	return 0
+}
+
+# Save $2 as the answer for $1, replacing the one saved before.
+__rex_remember() {
+	local others
+	others=$(grep -v "^$1=" "$REX_ANSWERS_FILE" 2>/dev/null)
+	printf '%s\n%s=%s\n' "$others" "$1" "$2" | sed '/^$/d' >"$REX_ANSWERS_FILE"
+}
 
 # Ask a yes/no question; true only on "y".
 __rex_confirm() {
@@ -17,12 +31,14 @@ __rex_write_stub() {
 	local detected_distro
 	detected_distro=$(wslpath -w / | cut -d '\' -f 4)
 
-	local distro
-	read -r -e -p "WSL distro name: " -i "$detected_distro" distro
+	local saved_distro distro
+	saved_distro=$(__rex_recall distro)
+	read -r -e -p "WSL distro name: " -i "${saved_distro:-$detected_distro}" distro
 	if [ -z "$distro" ]; then
 		log "error" "No distro name given."
 		return 1
 	fi
+	__rex_remember distro "$distro"
 
 	local stub="$windows_home/AppData/Roaming/rex/init.lua"
 	local wsl_config="\\\\wsl.localhost\\$distro${HOME//\//\\}\\.config\\rex\\init.lua"
@@ -86,12 +102,13 @@ use_tool_rex() {
 	ls -1 "$users_dir"
 
 	local windows_user
-	read -r -e -p "Windows user: " windows_user
+	read -r -e -p "Windows user: " -i "$(__rex_recall windows_user)" windows_user
 	local windows_home="$users_dir/$windows_user"
 	if [ -z "$windows_user" ] || [ ! -d "$windows_home/AppData" ]; then
 		log "error" "$windows_home/AppData not found."
 		return 1
 	fi
+	__rex_remember windows_user "$windows_user"
 
 	__rex_write_stub "$windows_home" || return 1
 	__rex_sync_app_settings "$windows_home"
