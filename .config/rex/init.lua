@@ -152,6 +152,8 @@ end
 
 -- Sessions: native switcher instead of the tmux fzf script.
 rex.bind("alt+s", "session.switch")
+rex.bind("shift+up", "session.previous")
+rex.bind("shift+down", "session.next")
 
 -- Popups. 0.5 is tmux's default popup size, which these two had.
 -- Set IP: pick a preset here; "Other…" opens set_ip.sh's fzf to type one.
