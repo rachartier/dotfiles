@@ -262,6 +262,85 @@ popup("neogit_dotfiles_popup", "Neogit (dotfiles)", "GIT_DIR=$HOME/.cfg GIT_WORK
 popup("glab_popup", "glab-tui", "glab-tui")
 popup("lazydocker_popup", "lazydocker", "lazydocker")
 
+-- Where a tiled block sits, as [x, y, w, h] fractions of its window.
+local function block_rect(node, block_id)
+  if node.block_id == block_id then
+    return node.rect
+  end
+  if node.split then
+    return block_rect(node.split.before, block_id) or block_rect(node.split.after, block_id)
+  end
+  return nil
+end
+
+local function must(result, err)
+  if err ~= nil then
+    error(err, 0)
+  end
+  return result
+end
+
+-- Measured on the Windows app with default padding (screenshots, 2026-12-03).
+local PANE_PADDING_PX = 8
+
+-- tmux-fingers: fingers.pl shows the focused pane with hints, in a floating
+-- layer laid exactly over it.
+rex.action{
+  name = "fingers",
+  title = "Fingers",
+  run = function(ctx)
+    local host = session_host(ctx)
+    local view = must(host.call("session.view", { session_id = ctx.session_id }))
+    local window_id, rect
+    for _, window in ipairs(view.windows) do
+      local tiled = window.layers[1]
+      rect = tiled.layout and block_rect(tiled.layout, ctx.block_id)
+      if rect then
+        window_id = window.window_id
+        -- A zoomed pane fills the window; the layout keeps its unzoomed rect.
+        if window.tiled_zoomed_block_id == ctx.block_id then
+          rect = { 0, 0, 1, 1 }
+        end
+        break
+      end
+    end
+    if rect == nil then
+      error("fingers: the focused pane isn't tiled", 0)
+    end
+
+    local size = must(host.call("block.method", {
+      session_id = ctx.session_id,
+      block_id = ctx.block_id,
+      method = "size",
+    }))
+    -- A pane's text starts PANE_PADDING_PX in from its top-left corner; a
+    -- layer's starts at its corner. Inset the layer by that much, as a
+    -- fraction of the window, so its grid lies on the pane's.
+    local inset_x = PANE_PADDING_PX * rect[3] / (size.columns * size.cell_width_px + 2 * PANE_PADDING_PX)
+    local inset_y = PANE_PADDING_PX * rect[4] / (size.rows * size.cell_height_px + 2 * PANE_PADDING_PX)
+    must(host.call("session.new_layer", {
+      session_id = ctx.session_id,
+      window_id = window_id,
+      bounds = {
+        rect[1] + inset_x,
+        rect[2] + inset_y,
+        rect[3] - inset_x,
+        rect[4] - inset_y,
+      },
+      focus = true,
+      layout = rex.layout.block{
+        flavor = SHELL,
+        options = {
+          command = {
+            "/bin/sh", "-c", 'exec "$HOME/.config/rex/fingers.pl" "$0" "$1" "$2"',
+            ctx.block_id, tostring(size.rows), tostring(size.columns),
+          },
+        },
+      },
+    }))
+  end,
+}
+
 -- Equivalent of ~/.config/scripts/fzf_ssh_host.sh: pick a Host from
 -- ~/.ssh/config and open it in a new tab.
 local SSH_CONFIG = home_file(".ssh/config")
@@ -320,6 +399,7 @@ rex.action{
   end,
 }
 
+rex.bind("alt+shift+f", "fingers")
 rex.bind("alt+shift+s", "ssh")
 rex.bind("alt+i", "ip_popup")
 rex.bind("alt+shift+p", "projects")
