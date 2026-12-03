@@ -1,6 +1,11 @@
 alias config='/usr/bin/git --git-dir=/home/rachartier/.cfg/ --work-tree=/home/rachartier'
 
-alias lazygit='TERM=xterm-256color lazygit' # fix for lazygit with bad colors in tmux
+# TERM fixes for tmux only: under Rex, xterm-rex is right and Rex's ssh guard
+# downgrades TERM for hosts without its terminfo.
+if [ -n "$TMUX" ]; then
+    alias lazygit='TERM=xterm-256color lazygit' # fix for lazygit with bad colors in tmux
+    alias ssh='TERM=tmux-256color ssh'
+fi
 
 alias f="fzf"
 alias l="eza --tree --level 1 --group-directories-first --color=always --icons"
@@ -17,8 +22,6 @@ alias -g ......='../../../../..'
 
 alias -g -- -h='-h 2>&1 | bat --language=help --style=plain -P'
 alias -g -- --help='--help 2>&1 | bat --language=help --style=plain -P'
-
-alias ssh='TERM=tmux-256color ssh'
 
 function gl() {
     if command -v git-graph &>/dev/null; then
