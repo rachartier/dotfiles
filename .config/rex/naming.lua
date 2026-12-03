@@ -14,6 +14,11 @@ local pwds = {}
 local titles = {}
 local checked_sessions = {}
 
+-- The API sends an empty list as null (a session with no window, an empty layer).
+local function list(value)
+  return value or {}
+end
+
 local function path_of(url)
   return (url:gsub("^file://[^/]*", ""))
 end
@@ -100,8 +105,8 @@ local function tab_label(session_id, block)
 end
 
 local function focused_block(window)
-  for _, layer in ipairs(window.layers) do
-    for _, block in ipairs(layer.blocks) do
+  for _, layer in ipairs(list(window.layers)) do
+    for _, block in ipairs(list(layer.blocks)) do
       if block.block_id == window.focused_block_id then
         return block
       end
@@ -129,7 +134,7 @@ local function name_session(session_id, view)
     return
   end
 
-  local sessions = rex.call("session.list", {}).sessions
+  local sessions = list(rex.call("session.list", {}).sessions)
   local label
   for _, session in ipairs(sessions) do
     if session.session_id == session_id then
@@ -141,7 +146,7 @@ local function name_session(session_id, view)
     return
   end
 
-  for _, window in ipairs(view.windows) do
+  for _, window in ipairs(list(view.windows)) do
     if window.window_id == view.active_window_id then
       local block = focused_block(window)
       local path = block and block_pwd(session_id, block.block_id)
@@ -162,7 +167,7 @@ local function refresh(session_id)
   if view == nil then
     return
   end
-  for _, window in ipairs(view.windows) do
+  for _, window in ipairs(list(view.windows)) do
     local block = focused_block(window)
     local label = block and tab_label(session_id, block)
     if label and label ~= "" and label ~= window.label then
@@ -207,7 +212,7 @@ end)
 
 -- Sessions only accept session.view once the script starts listening.
 rex.after(0.5, function()
-  for _, session in ipairs(rex.call("session.list", {}).sessions) do
+  for _, session in ipairs(list(rex.call("session.list", {}).sessions)) do
     refresh(session.session_id)
   end
 end)
