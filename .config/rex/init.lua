@@ -408,6 +408,13 @@ rex.bind("alt+shift+g", "neogit_dotfiles_popup")
 rex.bind("alt+b", "glab_popup")
 rex.bind("alt+d", "lazydocker_popup")
 
+-- Programs a server restart brings back (tmux-resurrect). Neovim reports its
+-- session file itself (~/.config/nvim/plugin/utils/rex-resume.lua); -S runs
+-- that file, so only files in its sessions folder are trusted.
+rex.set("resume.trust.nvim", {
+  command = { "nvim", "-S", rex.match.under("~/.local/state/nvim/sessions") },
+})
+
 -- Prefix bindings.
 prefixed("c", "client.tab.new")
 prefixed("space", "pane.go_to")
