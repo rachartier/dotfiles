@@ -262,6 +262,65 @@ popup("neogit_dotfiles_popup", "Neogit (dotfiles)", "GIT_DIR=$HOME/.cfg GIT_WORK
 popup("glab_popup", "glab-tui", "glab-tui")
 popup("lazydocker_popup", "lazydocker", "lazydocker")
 
+-- Equivalent of ~/.config/scripts/fzf_ssh_host.sh: pick a Host from
+-- ~/.ssh/config and open it in a new tab.
+local SSH_CONFIG = home_file(".ssh/config")
+
+rex.action{
+  name = "ssh_host_list",
+  title = "List SSH Hosts (data)",
+  run = function()
+    local items = {}
+    local file = io.open(SSH_CONFIG)
+    if file == nil then
+      return items
+    end
+    for line in file:lines() do
+      local names = line:match("^%s*[Hh][Oo][Ss][Tt]%s+(.+)$")
+      for name in (names or ""):gmatch("%S+") do
+        if not name:find("[*?!]") then
+          items[#items + 1] = { id = name, title = name, icon = "server" }
+        end
+      end
+    end
+    file:close()
+    return items
+  end,
+}
+
+rex.action{
+  name = "ssh",
+  title = "SSH…",
+  args = { host = "string?" },
+  run = function(ctx, args)
+    local host = args and args.host
+      or rex.ui.pick{
+        title = "SSH",
+        placeholder = "Filter hosts",
+        items = invoke_on_host(ctx, "ssh_host_list"),
+      }
+    if host == nil then
+      return
+    end
+
+    -- The block label keeps naming.lua from renaming the tab after a folder.
+    local label = "ssh " .. host
+    local _, err = session_host(ctx).call("session.new_window", {
+      session_id = ctx.session_id,
+      window_label = label,
+      layout = rex.layout.block{
+        flavor = SHELL,
+        label = label,
+        options = { command = { "ssh", "--", host } },
+      },
+    })
+    if err ~= nil then
+      error(err, 0)
+    end
+  end,
+}
+
+rex.bind("alt+shift+s", "ssh")
 rex.bind("alt+i", "ip_popup")
 rex.bind("alt+shift+p", "projects")
 rex.bind("alt+g", "neogit_popup")

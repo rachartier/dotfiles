@@ -80,6 +80,10 @@ end
 local function tab_label(session_id, block)
   local path = block_pwd(session_id, block.block_id)
   local folder = path and folder_name(path)
+  -- init.lua's ssh action labels its block "ssh <host>".
+  if block.label and block.label:match("^ssh ") then
+    return block.label
+  end
   if not AGENTS[block.label] then
     return folder
   end
