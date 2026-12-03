@@ -381,6 +381,11 @@ rex.action{
     if host == nil then
       return
     end
+    -- Without `--`, which the ssh resume rule wouldn't match, a host starting
+    -- with "-" would be read as an option.
+    if host:sub(1, 1) == "-" then
+      error("not a host: " .. host, 0)
+    end
 
     -- The block label keeps naming.lua from renaming the tab after a folder.
     local label = "ssh " .. host
@@ -390,7 +395,7 @@ rex.action{
       layout = rex.layout.block{
         flavor = SHELL,
         label = label,
-        options = { command = { "ssh", "--", host } },
+        options = { command = { "ssh", host } },
       },
     })
     if err ~= nil then
@@ -414,6 +419,8 @@ rex.bind("alt+d", "lazydocker_popup")
 rex.set("resume.trust.nvim", {
   command = { "nvim", "-S", rex.match.under("~/.local/state/nvim/sessions") },
 })
+-- ssh never reports: Rex finds it in the pane and runs it again.
+rex.set("resume.trust.ssh", { command = { "ssh", rex.match.any }, detect = true })
 
 -- Prefix bindings.
 prefixed("c", "client.tab.new")
