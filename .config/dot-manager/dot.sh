@@ -138,6 +138,7 @@ install_complete() {
 
 	git config --global include.path "~/.config/git/gitconfig"
 	sudo ldconfig
+	do_link
 }
 
 install_minimal() {
@@ -148,6 +149,7 @@ install_minimal() {
 
 	__install_program_list "${DOT_MANAGER_MINIMAL_PROGRAMS[@]}"
 	sudo ldconfig
+	do_link
 }
 
 install_docker() {
@@ -222,6 +224,7 @@ Commands:
   minimal                  Install the minimal configuration
   docker                   Install the docker configuration
   update                   Update nvim, tmux and antidote plugins
+  link                     Make the symlinks listed in dot-manager/links
   reinstall <name|all>     Reinstall a program (or everything)
   terminal install <name>  Install a terminal (wezterm, kitty, ghostty)
   fonts update             Install Nerd Fonts
@@ -230,6 +233,10 @@ Commands:
 
 Any other command is passed to git on the dotfiles repository.
 EOF
+}
+
+do_link() {
+	source "$DOT_MANAGER_DIR/install/links.sh" "$@"
 }
 
 do_tool() {
@@ -251,6 +258,7 @@ do_command() {
 	"list") show_programs_list ;;
 	"init") install_complete ;;
 	"update") update_all ;;
+	"link") do_link ;;
 	"minimal") install_minimal ;;
 	"docker") install_docker ;;
 	"terminal")

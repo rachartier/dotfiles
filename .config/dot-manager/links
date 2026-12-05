@@ -1,0 +1,5 @@
+# Symlinks made by `dot link`: <link> <target> [program]
+# Paths are relative to $HOME. A link with a program is made only when that
+# program is installed, so Claude links are skipped on a Copilot-only machine.
+.claude/CLAUDE.md                 .agents/instructions.md  claude
+.copilot/copilot-instructions.md  .agents/instructions.md  copilot
