@@ -20,6 +20,7 @@ DOT_MANAGER_COMPLETE_PROGRAMS=(
 	"win32yank"
 	"uv"
 	"casquette"
+	"agent_tools"
 )
 
 ###
