@@ -28,12 +28,6 @@
         ]
       }
     ],
-      "Bash(git push)"
-    ]
-  },
-  "model": "opus",
-  "disableClaudeAiConnectors": true,
-  "hooks": {
     "SessionStart": [
       {
         "hooks": [
@@ -95,13 +89,13 @@
     "claude-haiku-5-5": {
       "effortLevel": "high"
     },
-    "qwen4": {
-      "effortLevel": "high"
-    },
     "claude-sonnet-5-5": {
       "effortLevel": "high"
     },
     "claude-fable-5-2": {
+      "effortLevel": "high"
+    },
+    "qwen4": {
       "effortLevel": "high"
     }
   },
