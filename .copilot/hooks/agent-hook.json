@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "hooks": {
+    "PreToolUse": [
+      {
+        "type": "command",
+        "matcher": "Bash|Edit|Write",
+        "bash": "python3 $HOME/.agents/hooks/agent_hook.py pre --agent copilot",
+        "timeoutSec": 10
+      }
+    ],
+    "PostToolUse": [
+      {
+        "type": "command",
+        "matcher": "Edit|Write",
+        "bash": "python3 $HOME/.agents/hooks/agent_hook.py post --agent copilot",
+        "timeoutSec": 30
+      }
+    ]
+  }
+}

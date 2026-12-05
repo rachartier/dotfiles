@@ -4,6 +4,30 @@
   "permissions": {
     "deny": [
       "Bash(git commit)",
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 $HOME/.agents/hooks/agent_hook.py pre --agent claude",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 $HOME/.agents/hooks/agent_hook.py post --agent claude",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
       "Bash(git push)"
     ]
   },
