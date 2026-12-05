@@ -1,9 +1,9 @@
 {
   "syncClaudeAiSkills": false,
   "syncClaudeAiPlugins": false,
-  "permissions": {
-    "deny": [
-      "Bash(git commit)",
+  "model": "opus",
+  "disableClaudeAiConnectors": true,
+  "hooks": {
     "PreToolUse": [
       {
         "matcher": "Bash|Edit|Write|MultiEdit",
