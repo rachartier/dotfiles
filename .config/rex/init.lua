@@ -30,11 +30,29 @@ local function current_dir()
   return (result.pwd:gsub("^file://[^/]*", ""))
 end
 
+-- Shell block options that run `command` (nil for the login shell) in `cwd`,
+-- a Linux path. A session the Windows server holds starts Windows programs,
+-- so there both go through wsl.exe.
+local function linux_options(ctx, command, cwd)
+  if not ON_WINDOWS or ctx.server ~= nil then
+    return { command = command, cwd = cwd }
+  end
+
+  local argv = { "wsl.exe", "--cd", cwd or "~" }
+  if command ~= nil then
+    table.insert(argv, "--exec")
+    for _, arg in ipairs(command) do
+      table.insert(argv, arg)
+    end
+  end
+  return { command = argv }
+end
+
 -- Equivalent of `display-popup -E`: a centered floating pane that runs
 -- `command` through zsh in the focused pane's directory and closes when it
 -- exits. `size` is its width and height as a fraction of the window, 0.9 by
 -- default.
-local function open_popup(command, size)
+local function open_popup(ctx, command, size)
   size = size or 0.9
   local margin = (1 - size) / 2
   local _, err = rex.session.new_layer{
@@ -42,14 +60,13 @@ local function open_popup(command, size)
     focus = true,
     layout = rex.layout.block{
       flavor = SHELL,
-      options = {
-        -- A login shell skips .zshrc, which is where PATH (fzf, nvim) and
-        -- the fzf colors come from.
-        -- The popup opens in the focused session, which is on the WSL
-        -- server even when the Windows server runs this action.
-        command = { "/usr/bin/zsh", "-lc", "source ~/.dotfile_profile; " .. command },
-        cwd = current_dir(),
-      },
+      -- A login shell skips .zshrc, which is where PATH (fzf, nvim) and
+      -- the fzf colors come from.
+      options = linux_options(
+        ctx,
+        { "/usr/bin/zsh", "-lc", "source ~/.dotfile_profile; " .. command },
+        current_dir()
+      ),
     },
   }
   if err ~= nil then
@@ -61,8 +78,8 @@ local function popup(name, title, command, size)
   rex.action{
     name = name,
     title = title,
-    run = function()
-      open_popup(command, size)
+    run = function(ctx)
+      open_popup(ctx, command, size)
     end,
   }
 end
@@ -150,7 +167,7 @@ rex.action{
         window_label = label,
         layout = rex.layout.block{
           flavor = SHELL,
-          options = { cwd = path },
+          options = linux_options(ctx, nil, path),
         },
       } },
     }).session_id
@@ -254,7 +271,7 @@ rex.action{
     if not valid_ip(ip) then
       error("not an IP: " .. ip, 0)
     end
-    open_popup(SET_IP .. " " .. ip, 0.5)
+    open_popup(ctx, SET_IP .. " " .. ip, 0.5)
   end,
 }
 popup("projects_popup", "Projects (fzf)", "$HOME/.config/scripts/projects.sh", 0.5)
@@ -332,12 +349,10 @@ rex.action{
       focus = true,
       layout = rex.layout.block{
         flavor = SHELL,
-        options = {
-          command = {
-            "/bin/sh", "-c", 'exec "$HOME/.config/rex/fingers.pl" "$0" "$1" "$2"',
-            ctx.block_id, tostring(size.rows), tostring(size.columns),
-          },
-        },
+        options = linux_options(ctx, {
+          "/bin/sh", "-c", 'exec "$HOME/.config/rex/fingers.pl" "$0" "$1" "$2"',
+          ctx.block_id, tostring(size.rows), tostring(size.columns),
+        }),
       },
     }))
   end,
