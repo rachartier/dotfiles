@@ -134,16 +134,17 @@ bindkey "^[[1;5B" history-substring-search-down
 export MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA
 
 # Report the current directory to the terminal (OSC 7) so Rex splits open here.
-_rex_osc7() { printf '\e]7;file://%s%s\e\\' "$HOST" "${PWD// /%20}" }
-autoload -Uz add-zsh-hook
-add-zsh-hook chpwd _rex_osc7
-_rex_osc7
+# Sent from precmd, once per prompt and only when $PWD changed: chpwd also fires in subshells and functions.
+_rex_osc7() {
+    [[ $PWD == $_rex_osc7_pwd ]] && return
+    _rex_osc7_pwd=$PWD
+    printf '\e]7;file://%s%s\e\\' "$HOST" "${PWD// /%20}"
+}
+add-zsh-hook precmd _rex_osc7
 
 # Rex: OSC 133 prompt marks (jump between commands) and OSC 7501 command status
 # (spinner on unfocused tabs, done/error mark when a long command finishes).
 if [[ -n $REX_BLOCK ]]; then
-    zmodload zsh/datetime
-
     # Full-screen programs and agents: a "working" spinner while they run is noise.
     _rex_untracked=(nvim vim vi claude copilot opencode lazygit lazydocker glab-tui btop htop ssh less man yazi fzf)
     _rex_mark_after=10 # seconds a command must run to leave a done/error mark
@@ -154,7 +155,7 @@ if [[ -n $REX_BLOCK ]]; then
     _rex_status() { # state [app msg]
         local msg=${3//[[:cntrl:]]/ }
         printf '\e]7501;state=%s:id=cmd:app=%s:msg=%s\e\\' "$1" "$2" \
-            "$(printf '%s' "${msg[1,200]}" | base64 | tr -d '\n')"
+            "$(print -rn -- "${msg[1,200]}" | base64 -w0)"
     }
 
     _rex_preexec() {
@@ -162,7 +163,7 @@ if [[ -n $REX_BLOCK ]]; then
         for word in ${(z)1}; do
             [[ $word == *=* || $word == (sudo|time|noglob|command|exec) ]] || break
         done
-        _rex_cmd_start=$EPOCHSECONDS
+        _rex_cmd_start=$SECONDS
         _rex_cmd_line=$1
         _rex_cmd_app=${${word:t}//[^A-Za-z0-9_.+-]/}
         _rex_cmd_app=${_rex_cmd_app[1,32]}
@@ -179,15 +180,15 @@ if [[ -n $REX_BLOCK ]]; then
         local code=$?
         if [[ -n $_rex_cmd_start ]]; then
             printf '\e]133;D;%d\a' "$code"
-            local elapsed=$(( EPOCHSECONDS - _rex_cmd_start ))
-            if [[ -z $_rex_cmd_app ]]; then
-                :
-            elif (( code == 130 || elapsed < _rex_mark_after )); then
-                _rex_status clear
-            elif (( code == 0 )); then
-                _rex_status done "$_rex_cmd_app" "$_rex_cmd_line (${elapsed}s)"
-            else
-                _rex_status error "$_rex_cmd_app" "$_rex_cmd_line (exit $code, ${elapsed}s)"
+            local elapsed=$(( SECONDS - _rex_cmd_start ))
+            if [[ -n $_rex_cmd_app ]]; then
+                if (( code == 130 || elapsed < _rex_mark_after )); then
+                    _rex_status clear
+                elif (( code == 0 )); then
+                    _rex_status done "$_rex_cmd_app" "$_rex_cmd_line (${elapsed}s)"
+                else
+                    _rex_status error "$_rex_cmd_app" "$_rex_cmd_line (exit $code, ${elapsed}s)"
+                fi
             fi
             _rex_cmd_start=
         fi
@@ -195,7 +196,7 @@ if [[ -n $REX_BLOCK ]]; then
     }
 
     add-zsh-hook preexec _rex_preexec
-    # First, so it sees the command's exit status and marks the prompt before Pure prints it.
+    # First, so the prompt mark comes before the blank line Pure prints in its precmd.
     precmd_functions=(_rex_precmd ${precmd_functions:#_rex_precmd})
     PROMPT+=$'%{\e]133;B\a%}'
 fi
