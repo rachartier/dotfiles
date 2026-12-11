@@ -11,9 +11,7 @@ local SHELL = "com.superlogical.terminal.shell"
 -- may run wsl.exe through rex.exec: it flashes a console window.
 local ON_WINDOWS = package.config:sub(1, 1) == "\\"
 
--- The Windows app ignores [Backquote] and reads ² as the US ' key, which
--- shares its virtual key code on AZERTY.
-local PREFIX = ON_WINDOWS and "'" or "[Backquote]"
+local PREFIX = "[Backquote]"
 
 local function prefixed(key, action, args)
   rex.bind(PREFIX .. ">" .. key, action, args)
@@ -175,8 +173,7 @@ rex.action{
   end,
 }
 
--- Prefix: ²² types a literal ² (send-prefix). Written as text because on
--- Windows the prefix key is named ', which pane.send_key would send.
+-- Prefix: ²² types a literal ² (send-prefix).
 rex.action{
   name = "send_prefix",
   title = "Type ²",
