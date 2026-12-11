@@ -128,7 +128,7 @@ rex.action{
     local file = assert(io.open(PROJECTS_CACHE), "no project list: run projects.sh once")
     local items = {}
     for path, date, name in file:read("*a"):gmatch("([^\t\n]+)\t([^\t\n]+)\t([^\n]+)") do
-      items[#items + 1] = { id = path, title = name, subtitle = date }
+      items[#items + 1] = { id = path, title = name, subtitle = date, icon = "folder" }
     end
     file:close()
     return items
