@@ -270,7 +270,6 @@ rex.action{
     open_popup(ctx, SET_IP .. " " .. ip, 0.5)
   end,
 }
-popup("projects_popup", "Projects (fzf)", "$HOME/.config/scripts/projects.sh", 0.5)
 local NEOGIT = [[TMUX_NEOGIT_POPUP=1 nvim -c 'lua require("neogit").open({ kind = "replace" })']]
 popup("neogit_popup", "Neogit", NEOGIT)
 popup("neogit_dotfiles_popup", "Neogit (dotfiles)", "GIT_DIR=$HOME/.cfg GIT_WORK_TREE=$HOME " .. NEOGIT)
