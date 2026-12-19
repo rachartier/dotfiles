@@ -192,6 +192,7 @@ rex.bind("alt+shift+v", "pane.split", { direction = "down" })
 rex.bind("alt+shift+h", "pane.split", { direction = "right" })
 rex.bind("alt+f", "pane.zoom")
 rex.bind("alt+shift+x", "pane.close")
+rex.bind("ctrl+v", "pane.paste")
 
 -- Pane focus (vim-tmux-navigator Alt mappings; Ctrl-hjkl stay with the terminal).
 for key, direction in pairs({
