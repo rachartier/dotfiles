@@ -295,8 +295,9 @@ local function must(result, err)
   return result
 end
 
--- Measured on the Windows app with default padding (screenshots, 2026-12-03).
-local PANE_PADDING_PX = 8
+-- Default Windows app padding (pane_padding_x = 10, pane_padding_y = 6).
+local PANE_PADDING_X_PX = 10
+local PANE_PADDING_Y_PX = 6
 
 -- tmux-fingers: fingers.pl shows the focused pane with hints, in a floating
 -- layer laid exactly over it.
@@ -328,12 +329,27 @@ rex.action{
       block_id = ctx.block_id,
       method = "size",
     }))
-    -- A pane's text starts PANE_PADDING_PX in from its top-left corner; a
-    -- layer's starts at its corner. Inset the layer by that much, as a
+    local capture = must(host.call("block.method", {
+      session_id = ctx.session_id,
+      block_id = ctx.block_id,
+      method = "format",
+      args = { area = { from = { tag = "active", x = 0, y = 0 } } },
+    }))
+    local rel_path = ".cache/rex-fingers-" .. ctx.block_id:gsub("[^%w_-]", "_")
+    local screen_path = home_file(rel_path)
+    local file, open_err = io.open(screen_path, "wb")
+    if file == nil then
+      error("fingers: cannot write screen capture: " .. tostring(open_err), 0)
+    end
+    file:write(capture.content or "")
+    file:close()
+
+    -- A pane's text starts PANE_PADDING_{X,Y}_PX in from its top-left corner;
+    -- a layer's starts at its corner. Inset the layer by that much, as a
     -- fraction of the window, so its grid lies on the pane's.
-    local inset_x = PANE_PADDING_PX * rect[3] / (size.columns * size.cell_width_px + 2 * PANE_PADDING_PX)
-    local inset_y = PANE_PADDING_PX * rect[4] / (size.rows * size.cell_height_px + 2 * PANE_PADDING_PX)
-    must(host.call("session.new_layer", {
+    local inset_x = PANE_PADDING_X_PX * rect[3] / (size.columns * size.cell_width_px + 2 * PANE_PADDING_X_PX)
+    local inset_y = PANE_PADDING_Y_PX * rect[4] / (size.rows * size.cell_height_px + 2 * PANE_PADDING_Y_PX)
+    local _, layer_err = host.call("session.new_layer", {
       session_id = ctx.session_id,
       window_id = window_id,
       bounds = {
@@ -346,11 +362,15 @@ rex.action{
       layout = rex.layout.block{
         flavor = SHELL,
         options = linux_options(ctx, {
-          "/bin/sh", "-c", 'exec "$HOME/.config/rex/fingers.pl" "$0" "$1" "$2"',
-          ctx.block_id, tostring(size.rows), tostring(size.columns),
+          "/bin/sh", "-c", 'exec "$HOME/.config/rex/fingers.pl" "$0" "$1" "$2" "$HOME/$3"',
+          ctx.block_id, tostring(size.rows), tostring(size.columns), rel_path,
         }),
       },
-    }))
+    })
+    if layer_err ~= nil then
+      os.remove(screen_path)
+      error(layer_err, 0)
+    end
   end,
 }
 

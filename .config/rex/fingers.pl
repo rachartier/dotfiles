@@ -3,15 +3,15 @@
 # laid over a pane. It shows the pane's screen dimmed, with a hint on every
 # match. Typing a hint copies the match (OSC 52); typing it in uppercase also
 # types it into the pane. Escape cancels.
-# Usage: fingers.pl BLOCK_ID ROWS COLUMNS (the pane's size)
+# Usage: fingers.pl BLOCK_ID ROWS COLUMNS SCREEN_FILE
 use strict;
 use warnings;
 use utf8;
-use Encode qw(decode);
+use Encode ();
 
-my ($block, $rows, $columns) = @ARGV;
-die "usage: fingers.pl BLOCK_ID ROWS COLUMNS\n"
-    unless defined $columns && "$rows $columns" =~ /^\d+ \d+$/;
+my ($block, $rows, $columns, $screen_file) = @ARGV;
+die "usage: fingers.pl BLOCK_ID ROWS COLUMNS SCREEN_FILE\n"
+    unless defined $screen_file && "$rows $columns" =~ /^\d+ \d+$/;
 
 my $rex_here = "$ENV{HOME}/.config/rex/rex-here";
 
@@ -41,12 +41,15 @@ my @patterns = (
 my $joined = join '|', map {"(?:$_)"} @patterns;
 my $ANY = qr/$joined/;
 
-# The pane's visible screen: the last ROWS lines of its capture.
+# The pane's visible screen, written by init.lua from terminal.format.
 sub read_screen {
-    open my $capture, '-|', $rex_here, 'capture', '-b', $block
-        or die "fingers: cannot run rex-here: $!\n";
-    my @lines = map { chomp; decode('UTF-8', $_) } <$capture>;
-    close $capture or die "fingers: rex capture failed\n";
+    open my $fh, '<:encoding(UTF-8)', $screen_file
+        or die "fingers: cannot read $screen_file: $!\n";
+    my @lines = <$fh>;
+    close $fh;
+    unlink $screen_file;
+    s/\r?\n\z// for @lines;
+    # Older servers ignore area and return full scrollback.
     splice @lines, 0, @lines - $rows if @lines > $rows;
     return @lines;
 }
@@ -140,11 +143,8 @@ $| = 1;
 # -isig: Ctrl-C arrives as a key, so the exit below still runs END.
 system 'stty', '-echo', '-icanon', '-isig', 'min', '1';
 
-# Closing the layer would focus whichever pane Rex picks; give focus back
-# first, so the layer closes unfocused.
 END {
     system 'stty', 'sane';
-    system $rex_here, 'focus', '--', $block;
 }
 print "\e[?25l";    # hide the cursor
 
