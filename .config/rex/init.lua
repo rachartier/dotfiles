@@ -488,3 +488,16 @@ end
 if not ON_WINDOWS then
   start_naming_watch()
 end
+
+-- rexview (~/dev/rex-view): Windows windows and web pages in Rex blocks, as
+-- rex block new local.rexview.pick, local.rexview.window '{"exe":"X.exe"}' or
+-- local.rexview.web '{"page":"https://…"}'.
+if not ON_WINDOWS then
+  rex.plugin({
+    name = "rexview",
+    command = {
+      os.getenv("HOME") .. "/dev/rex-view/target/x86_64-unknown-linux-gnu/release/rexview",
+      "plugin",
+    },
+  })
+end
