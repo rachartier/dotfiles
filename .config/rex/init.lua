@@ -275,6 +275,29 @@ popup("neogit_dotfiles_popup", "Neogit (dotfiles)", "GIT_DIR=$HOME/.cfg GIT_WORK
 popup("glab_popup", "glab-tui", "glab-tui")
 popup("lazydocker_popup", "lazydocker", "lazydocker")
 
+-- Floating layer for fzf-rex (CTRL+T, CTRL+R, ALT+C in zsh): matches tmux's
+-- FZF_TMUX_OPTS (-p80%,60%). Runs the wrapper script directly instead of a
+-- login zsh so fzf's widget environment isn't overwritten by .dotfile_profile.
+rex.action{
+  name = "fzf_popup",
+  title = "fzf Popup",
+  args = { script = "string" },
+  run = function(ctx, args)
+    local w, h = 0.8, 0.6
+    local _, err = rex.session.new_layer{
+      bounds = { (1 - w) / 2, (1 - h) / 2, w, h },
+      focus = true,
+      layout = rex.layout.block{
+        flavor = SHELL,
+        options = linux_options(ctx, { "/bin/bash", args.script }, nil),
+      },
+    }
+    if err ~= nil then
+      error(err, 0)
+    end
+  end,
+}
+
 -- Where a tiled block sits, as [x, y, w, h] fractions of its window.
 local function block_rect(node, block_id)
   if node.block_id == block_id then

@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Runs fzf in a Rex floating layer (mirroring fzf-tmux -p80%,60%).
+# Invoked by zsh's __fzfcmd (CTRL+T, CTRL+R, ALT+C) when running under Rex.
+set -uo pipefail
+
+fzf=$(command -v fzf) || {
+	echo "fzf-rex: fzf not found" >&2
+	exit 2
+}
+
+if [[ -z ${REX_BLOCK:-} ]]; then
+	exec "$fzf" "$@"
+fi
+
+# Strip --height (injected by fzf --zsh's __fzf_defaults) so fzf fills the popup.
+args=("$@" "--no-height" "--bind=ctrl-z:ignore" "--no-tmux")
+
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/fzf-rex-XXXXXX") || exit 1
+out_file="$tmpdir/out"
+rc_fifo="$tmpdir/rc"
+run_script="$tmpdir/run"
+in_fifo=""
+feeder_pid=""
+
+cleanup() {
+	if [[ -n $feeder_pid ]]; then
+		kill "$feeder_pid" 2>/dev/null || true
+		wait "$feeder_pid" 2>/dev/null || true
+	fi
+	rm -rf "$tmpdir"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM
+
+mkfifo -m 600 "$rc_fifo"
+
+{
+	echo '#!/usr/bin/env bash'
+	# Hold rc_fifo open for the popup's lifetime so even a SIGKILL sends EOF instead of hanging.
+	printf 'exec 3>%q\n' "$rc_fifo"
+	printf 'rc=130\n'
+	printf 'trap '\''printf "%%s\\n" "$rc" >&3; exec 3>&-'\'' EXIT\n'
+	printf 'cd -- %q || exit 1\n' "$PWD"
+	for var in PATH COLORTERM FZF_DEFAULT_COMMAND FZF_DEFAULT_OPTS FZF_DEFAULT_OPTS_FILE BAT_THEME LS_COLORS RUNEWIDTH_EASTASIAN; do
+		if [[ -n ${!var+x} ]]; then
+			printf 'export %s=%q\n' "$var" "${!var}"
+		fi
+	done
+	printf '%q' "$fzf"
+	printf ' %q' "${args[@]}"
+	if [[ ! -t 0 ]]; then
+		in_fifo="$tmpdir/in"
+		mkfifo -m 600 "$in_fifo"
+		printf ' <%q' "$in_fifo"
+	fi
+	printf ' >%q\n' "$out_file"
+	printf 'rc=$?\n'
+} >"$run_script"
+
+if ! "$HOME/.config/rex/rex-here" do -s "$REX_BLOCK" -b "$REX_BLOCK" fzf_popup "script=$run_script" >/dev/null 2>&1; then
+	# Fall back to inline fzf if the Rex action isn't loaded yet (e.g. before reload).
+	cleanup
+	trap - EXIT INT TERM
+	exec "$fzf" "$@"
+fi
+
+if [[ -n $in_fifo ]]; then
+	cat <&0 >"$in_fifo" &
+	feeder_pid=$!
+fi
+
+rc=130
+IFS= read -r rc <"$rc_fifo" || rc=130
+
+if [[ -s $out_file ]]; then
+	cat "$out_file"
+fi
+exit "$rc"

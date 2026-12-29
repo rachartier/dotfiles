@@ -84,6 +84,15 @@ function zsh_core_setup() {
 
     if command -v fzf &> /dev/null; then
         source <(fzf --zsh)
+        __fzfcmd() {
+            if [[ -n ${TMUX_PANE-} ]] && { [[ ${FZF_TMUX:-0} != 0 ]] || [[ -n ${FZF_TMUX_OPTS-} ]]; }; then
+                echo "fzf-tmux ${FZF_TMUX_OPTS:--d${FZF_TMUX_HEIGHT:-40%}} -- "
+            elif [[ -n ${REX_BLOCK-} ]]; then
+                echo "$HOME/.config/rex/fzf-rex"
+            else
+                echo "fzf"
+            fi
+        }
     fi
 }
 
